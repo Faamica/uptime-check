@@ -1,0 +1,31 @@
+name: check
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # 10분마다
+    - cron: "0 0 * * *"      # 매일 09:00 KST 정상 작동 알림
+  workflow_dispatch:
+    inputs:
+      heartbeat: { description: "정상이어도 알림 보내기", type: boolean, default: true }
+permissions:
+  actions: write
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: check
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          HEALTH_URL: ${{ secrets.HEALTH_URL }}
+          NOTARY_INFO: ${{ secrets.NOTARY_INFO }}
+          NOTARY_PUB: ${{ secrets.NOTARY_PUB }}
+          CERT_HOSTS: ${{ secrets.CERT_HOSTS }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          HEARTBEAT: ${{ (github.event.schedule == '0 0 * * *' || inputs.heartbeat) && '1' || '' }}
+        run: bin/check.sh
+      - name: keep schedule alive
+        if: github.event.schedule == '0 0 * * *'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/check.yml/enable" || true
