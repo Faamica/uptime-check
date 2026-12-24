@@ -1,8 +1,8 @@
 name: check
 on:
   schedule:
-    - cron: "*/10 * * * *"   # 10분마다
-    - cron: "0 0 * * *"      # 매일 09:00 KST 정상 작동 알림
+    - cron: "4-59/10 * * * *"   # 10분마다 (정각 혼잡 피해 4분부터)
+    - cron: "7 0 * * *"        # 매일 09:07 KST 정상 작동 알림
   workflow_dispatch:
     inputs:
       heartbeat: { description: "정상이어도 알림 보내기", type: boolean, default: true }
@@ -23,9 +23,9 @@ jobs:
           NOTARY_PUB: ${{ secrets.NOTARY_PUB }}
           CERT_HOSTS: ${{ secrets.CERT_HOSTS }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          HEARTBEAT: ${{ (github.event.schedule == '0 0 * * *' || inputs.heartbeat) && '1' || '' }}
+          HEARTBEAT: ${{ (github.event.schedule == '7 0 * * *' || inputs.heartbeat) && '1' || '' }}
         run: bin/check.sh
       - name: keep schedule alive
-        if: github.event.schedule == '0 0 * * *'
+        if: github.event.schedule == '7 0 * * *'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/check.yml/enable" || true
