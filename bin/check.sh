@@ -14,9 +14,15 @@ if [ -n "${HEALTH_URL:-}" ]; then
   body=$(curl -s -m 20 -w '\n%{http_code}' "$HEALTH_URL"); hc=${body##*$'\n'}; hb=${body%$'\n'*}
   case "$hc" in 404) ;; 200) ;; *) fail+=("상태 점검 $hc ($(echo "$hb"|head -c 40))");; esac
 fi
-info=$(curl -s -m 20 "$NOTARY_INFO")
-if ! echo "$info" | grep -q '"ok":true'; then fail+=("공증 서버 응답 없음/이상");
-elif ! echo "$info" | grep -q "\"notary_pub_hex\":\"$NOTARY_PUB\""; then fail+=("공증 서버 서명 키가 바뀜!");
+# 공증 서버는 안 쓸 때 꺼지므로, 깨우는 점검은 매시 45~54분(UTC 분 = 한국 시간 분) 실행 한 번만.
+# NOTARY_TEST=1 이면 일부러 없는 주소를 불러 "응답 없음" 알림이 오는지 시험한다.
+min=$(date -u +%M); min=$((10#$min))
+if [ "${NOTARY_TEST:-}" = 1 ] || { [ "$min" -ge 45 ] && [ "$min" -le 54 ]; }; then
+  url="$NOTARY_INFO"; [ "${NOTARY_TEST:-}" = 1 ] && url="${NOTARY_INFO%/}-alert-test"
+  info=$(curl -s -m 20 "$url")
+  if ! echo "$info" | grep -q '"ok":true'; then fail+=("공증 서버 응답 없음/이상");
+  elif ! echo "$info" | grep -q "\"notary_pub_hex\":\"$NOTARY_PUB\""; then fail+=("공증 서버 서명 키가 바뀜!");
+  fi
 fi
 for h in ${CERT_HOSTS:-}; do
   end=$(echo | openssl s_client -servername "$h" -connect "$h:443" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
