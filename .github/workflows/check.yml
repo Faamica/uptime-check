@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       heartbeat: { description: "정상이어도 알림 보내기", type: boolean, default: true }
+      notary_test: { description: "공증 서버 죽음 알림 시험(일부러 실패)", type: boolean, default: false }
 permissions:
   actions: write
   contents: read
@@ -23,6 +24,7 @@ jobs:
           NOTARY_PUB: ${{ secrets.NOTARY_PUB }}
           CERT_HOSTS: ${{ secrets.CERT_HOSTS }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NOTARY_TEST: ${{ inputs.notary_test && '1' || '' }}
           HEARTBEAT: ${{ (github.event.schedule == '7 0 * * *' || inputs.heartbeat) && '1' || '' }}
         run: bin/check.sh
       - name: keep schedule alive
